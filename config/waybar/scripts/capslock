@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Waybar: show a pill while Caps Lock is on (any keyboard); empty output hides the module.
+# Refreshed instantly by a non-consuming Caps_Lock bind in binds.lua (signal 10), polled as a fallback.
+if hyprctl devices -j 2>/dev/null | jq -e 'any(.keyboards[]; .capsLock)' >/dev/null; then
+    printf '{"text":"󰪛 CAPS","class":"on","tooltip":"Caps Lock is on"}\n'
+else
+    printf '{"text":"","class":"off"}\n'
+fi

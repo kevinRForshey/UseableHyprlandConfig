@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# kwk-focus (focus-mode module) — Super+Shift+G: distraction-free / game mode.
+#   on : animations, blur, shadows and gaps off · rounding 0 · swaync Do-Not-Disturb · dock hidden
+#   off: hyprctl reload (config values come back) · DND off · dock restarted
+#   kwk-focus [on|off|toggle]   kwk-focus --status   (Waybar JSON, signal 9)
+set -euo pipefail
+STATE="${XDG_RUNTIME_DIR:-/tmp}/kwk-hypr-focus"
+
+status() {
+    if [[ -e $STATE ]]; then printf '{"text":"󰺵","class":"on","tooltip":"Focus mode ON — Super+Shift+G to leave"}\n'
+    else printf '{"text":"","class":"off","tooltip":"Focus mode off"}\n'; fi
+}
+
+on() {
+    hyprctl eval 'hl.config({ animations = { enabled = false },
+        decoration = { rounding = 0, blur = { enabled = false }, shadow = { enabled = false } },
+        general = { gaps_in = 0, gaps_out = 0 } })' >/dev/null
+    touch "$STATE"
+    swaync-client -dn -sw >/dev/null 2>&1 || true
+    pkill -f '(^|/)nwg-dock-hyprland( |$)' 2>/dev/null || true
+    notify-send -a Hyprland -u low -t 1500 "Focus mode on" "Animations, blur, gaps off · notifications muted" || true
+}
+
+off() {
+    rm -f "$STATE"
+    hyprctl reload >/dev/null
+    swaync-client -df -sw >/dev/null 2>&1 || true
+    if [[ -e ${XDG_STATE_HOME:-$HOME/.local/state}/kwk-hyprland/modules/dock ]] && ! pgrep -f '(^|/)nwg-dock-hyprland( |$)' >/dev/null; then
+        setsid -f kwk-dock >/dev/null 2>&1 || true
+    fi
+    notify-send -a Hyprland -u low -t 1500 "Focus mode off" || true
+}
+
+case ${1:-toggle} in
+--status) status; exit ;;
+on) on ;;
+off) off ;;
+toggle) if [[ -e $STATE ]]; then off; else on; fi ;;
+*) sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac
+pkill -RTMIN+9 waybar 2>/dev/null || true

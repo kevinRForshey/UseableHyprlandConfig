@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Super+/ — searchable cheat sheet of every Hyprland keybinding (reads descriptions from `hyprctl binds -j`).
+#   kwk-keys           rofi list      kwk-keys --print   plain text to stdout
+set -euo pipefail
+
+list() {
+    if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && command -v hyprctl >/dev/null; then
+        hyprctl binds -j | jq -r '
+          def mods: . as $m | [ (if ($m/64|floor)%2==1 then "Super" else empty end),
+                                (if ($m/4 |floor)%2==1 then "Ctrl"  else empty end),
+                                (if ($m/8 |floor)%2==1 then "Alt"   else empty end),
+                                (if  $m      %2==1     then "Shift" else empty end) ];
+          def pretty: gsub("mouse:272";"LMB drag") | gsub("mouse:273";"RMB drag")
+                    | gsub("mouse_down";"Scroll ↓") | gsub("mouse_up";"Scroll ↑")
+                    | gsub("^(?<k>[a-z])$"; "\(.k|ascii_upcase)") | gsub("SLASH";"/") | gsub("slash";"/");
+          .[] | select(.description != null and .description != "")
+              | ((.modmask | mods) + [(.key | pretty)] | join("+")) as $k
+              | "\($k)\t\(.description)"' | sort -u -k2 | awk -F'\t' '{ printf "%-26s %s\n", $1, $2 }'
+    else  # not inside Hyprland: read the Lua config (installed copy, else the repo's)
+        local h="$HOME/.config/hypr"; [[ -e $h/binds.lua ]] || h="$(dirname "$(readlink -f "$0")")/../config/hypr"
+        command cat "$h/binds.lua" "$h"/modules/*.lua 2>/dev/null \
+          | sed -nE 's/^\s*(hl\.)?bind\("([^"]+)",.*(description = )?"([^"]+)" ?\}?\)?\s*(--.*)?$/\2\t\4/p' \
+          | awk -F'\t' '{ printf "%-26s %s\n", $1, $2 }'
+    fi
+}
+
+if [[ ${1:-} == --print ]] || ! command -v rofi >/dev/null; then list; exit; fi
+list | rofi -dmenu -i -no-custom -p "  keys" -mesg "Kode With Kevin · Hyprland shortcuts" \
+            -theme-str 'window { width: 860px; } listview { lines: 14; } element-icon { enabled: false; }' >/dev/null || true

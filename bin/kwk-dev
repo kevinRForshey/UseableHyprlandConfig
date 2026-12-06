@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# kwk-dev [path] — open a project as a 3-window layout:
+#   WS1 (Display 1) Rider if installed (JetBrains Toolbox), else nvim in kitty · WS2 kitty in the project · WS6 (Display 2) browser
+# Without a path, rofi lists ~/Projects/* (most recently modified first).
+set -euo pipefail
+dir=${1:-}
+if [[ -z $dir ]]; then
+    pick=$(ls -1t "$HOME/Projects" | rofi -dmenu -i -p "  project" -mesg "Dev layout: editor · terminal · browser") || exit 0
+    dir="$HOME/Projects/$pick"
+fi
+[[ -d $dir ]] || { notify-send -a kwk-dev "No such project" "$dir"; exit 1; }
+dir=$(readlink -f "$dir"); name=$(basename "$dir")
+q() { printf '%q' "$1"; }
+
+# exec on a workspace without stealing focus: exec_cmd with a window rule (no uwsm wrapper: the rule
+# follows the spawned pid, so the app must be launched directly, not via gtk-launch/systemd-run)
+launch() {  # launch WS CMD
+    local ws=$1 cmd=$2
+    hyprctl dispatch "hl.dsp.exec_cmd([==[$cmd]==], { workspace = \"$ws silent\" })" >/dev/null
+}
+
+rider_desktop=$(ls "$HOME"/.local/share/applications/jetbrains-rider*.desktop /usr/share/applications/*rider*.desktop 2>/dev/null | head -1 || true)
+if [[ -n $rider_desktop ]]; then
+    rider=$(sed -n 's/^Exec=//p' "$rider_desktop" | head -1 | sed 's/ %[fFuU]//g; s/^"\(.*\)"$/\1/')
+    sln=$(find "$dir" -maxdepth 2 \( -name '*.sln' -o -name '*.slnx' \) 2>/dev/null | head -1)
+    launch 1 "$rider $(q "${sln:-$dir}")"
+else
+    launch 1 "kitty --directory $(q "$dir") --title $(q "$name — nvim") nvim ."
+fi
+launch 2 "kitty --directory $(q "$dir") --title $(q "$name")"
+bdesk=$(xdg-settings get default-web-browser 2>/dev/null || echo brave-browser.desktop)
+bexec=$(sed -n 's/^Exec=//p' {"$HOME"/.local,/usr}/share/applications/"$bdesk" 2>/dev/null | head -1 | sed 's/ %[fFuU]//g')
+launch 6 "${bexec:-brave}"
+hyprctl dispatch 'hl.dsp.focus({ workspace = "1" })' >/dev/null
+notify-send -a kwk-dev -i folder-code "Dev layout: $name" "Editor WS1 · Terminal WS2 · Browser WS6"

@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Waybar module (waybar-dev): Claude plan usage, e.g. "󰚩 S 15% · W 28%".
+Same data source as the GNOME claude-quota extension: GET api.anthropic.com/api/oauth/usage with the
+OAuth token Claude Code keeps in ~/.claude/.credentials.json (read-only; this never refreshes or writes it).
+Results are cached in $XDG_RUNTIME_DIR for 4 minutes so both bars share one request."""
+import json, os, sys, time, urllib.request, urllib.error
+from datetime import datetime, timezone
+
+CRED = os.path.expanduser("~/.claude/.credentials.json")
+CACHE = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "kwk-claude-quota.json")
+TTL = 240
+ICON = "󰚩"
+
+def out(text, tooltip, cls):
+    print(json.dumps({"text": text, "tooltip": tooltip, "class": cls}, ensure_ascii=False))
+    sys.exit(0)
+
+def fetch():
+    try:
+        tok = json.load(open(CRED))["claudeAiOauth"]["accessToken"]
+    except Exception:
+        out("", "Claude: not logged in (no ~/.claude/.credentials.json)", "hidden")
+    req = urllib.request.Request("https://api.anthropic.com/api/oauth/usage", headers={
+        "Authorization": f"Bearer {tok}", "anthropic-beta": "oauth-2025-04-20",
+        "Content-Type": "application/json", "User-Agent": "kwk-waybar"})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        return json.load(r)
+
+def label(l):
+    k = l.get("kind")
+    if k == "session": return "Current session", "S"
+    if k == "weekly_all": return "Weekly · All models", "W"
+    if k == "weekly_scoped":
+        n = (l.get("scope") or {}).get("model", {}).get("display_name")
+        return (f"Weekly · {n}" if n else "Weekly · Scoped"), (n[0].upper() if n else "W")
+    s = str(k or "limit"); return s.replace("_", " ").title(), s[:1].upper()
+
+def resets(v):
+    if v is None: return ""
+    try:
+        t = datetime.fromtimestamp(v, timezone.utc) if isinstance(v, (int, float)) else datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+        mins = int((t - datetime.now(timezone.utc)).total_seconds() // 60)
+        when = t.astimezone().strftime("%a %-I:%M %p")
+        return f"resets {when}" + (f" (in {mins // 60}h {mins % 60}m)" if 0 < mins < 48 * 60 else "")
+    except Exception:
+        return f"resets {v}"
+
+data = None
+try:
+    st = os.stat(CACHE)
+    if time.time() - st.st_mtime < TTL: data = json.load(open(CACHE))
+except Exception: pass
+if data is None:
+    try:
+        data = fetch()
+        tmp = CACHE + ".tmp"; json.dump(data, open(tmp, "w")); os.replace(tmp, CACHE)
+    except urllib.error.HTTPError as e:
+        out(f"{ICON} –", f"Claude usage: HTTP {e.code}" + (" (token expired — run claude once to refresh)" if e.code == 401 else ""), "error")
+    except Exception as e:
+        out(f"{ICON} –", f"Claude usage unavailable: {e}", "error")
+
+limits = [l for l in (data.get("limits") or []) if isinstance(l.get("percent"), (int, float))]
+if not limits: out(f"{ICON}", "Claude: no usage limits reported", "normal")
+parts, tips, worst = [], ["<b>Claude usage</b>"], 0
+for l in limits:
+    name, letter = label(l); pct = round(l["percent"]); worst = max(worst, pct)
+    parts.append(f"{letter} {pct}%")
+    tips.append(f"{name}: <b>{pct}%</b>  {resets(l.get('resets_at'))}")
+cls = "critical" if worst >= 90 or any(l.get("severity") in ("critical", "error") for l in limits) \
+    else "warning" if worst >= 70 or any(l.get("severity") == "warning" for l in limits) else "normal"
+out(f"{ICON} " + " · ".join(parts), "\n".join(tips), cls)

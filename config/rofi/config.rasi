@@ -1,0 +1,21 @@
+/* KWK rofi — app menu (Super+Space), clipboard (Super+Shift+V), window switcher (Alt+Tab module) */
+configuration {
+    modi: "drun,run,window";
+    show-icons: true;
+    icon-theme: "Papirus-Dark";
+    display-drun: "  apps";
+    display-run: "  run";
+    display-window: "  windows";
+    drun-display-format: "{name}";
+    window-format: "{c}  ·  {t}";
+    run-command: "uwsm app -- {cmd}";
+    drun-use-desktop-cache: true;
+    matching: "fuzzy";
+    sort: true;
+    sorting-method: "fzf";
+    hover-select: true;
+    me-select-entry: "";
+    me-accept-entry: "MousePrimary";
+    kb-cancel: "Escape,Super+space";
+}
+@theme "kwk.rasi"

@@ -1,0 +1,13 @@
+/* KWK dock — base α0.78 pill, blue running dots. GTK3 CSS (no @import of kwk-colors: keep literal Mocha). */
+window { background: transparent; }
+#box {
+    background: rgba(30, 30, 46, 0.78);
+    border: 1px solid rgba(137, 180, 250, 0.35);
+    border-radius: 100px;
+    padding: 6px 14px;
+    box-shadow: 0 2px 10px rgba(17, 17, 27, 0.6);
+}
+button, image { background: none; border: none; box-shadow: none; outline: none; }
+button { padding: 4px 6px; margin: 0 2px; border-radius: 14px; color: #89b4fa; }
+button:hover { background: rgba(137, 180, 250, 0.18); }
+#active { border-bottom: 3px solid #89b4fa; border-radius: 14px 14px 6px 6px; }

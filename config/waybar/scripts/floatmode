@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Waybar: show whether the active workspace is in floating or tiling mode (state written by kwk.lua).
+ws=$(hyprctl activeworkspace -j 2>/dev/null | jq -r '.id // empty')
+if [[ -n $ws ]] && grep -qx "$ws" "${XDG_RUNTIME_DIR:-/tmp}/kwk-hypr-float" 2>/dev/null; then
+    printf '{"text":" Float","class":"floating","tooltip":"Workspace %s: floating mode (Super+Shift+Space or Super+Shift+V)"}\n' "$ws"
+else
+    printf '{"text":"󰕰 Tile","class":"tiling","tooltip":"Workspace %s: tiling mode (Super+Shift+Space or Super+Shift+V)"}\n' "$ws"
+fi

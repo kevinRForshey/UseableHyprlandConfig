@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Get a working Hyprland back from a TTY (Ctrl+Alt+F3) — or just pick GNOME at GDM, it's untouched.
+#   kwk-hypr-rescue           restore the newest backups/<stamp>/ set over ~/.config (our symlinks removed first)
+#   kwk-hypr-rescue --stock   replace ~/.config/hypr/hyprland.lua with Hyprland's example config
+#   kwk-hypr-rescue --list    show available backup sets
+set -euo pipefail
+ROOT="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+B="$ROOT/backups"
+H="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
+
+case ${1:-} in
+--list) ls -1 "$B" 2>/dev/null || echo "no backups"; exit ;;
+--stock)
+    [[ -e $H/hyprland.lua || -L $H/hyprland.lua ]] && mv "$H/hyprland.lua" "$H/hyprland.lua.kwk-rescue.$(date +%s)"
+    cp /usr/share/hypr/hyprland.lua "$H/hyprland.lua"
+    echo "Stock config written to $H/hyprland.lua (yours moved aside). Re-run ./install.sh --only 03 to go back." ;;
+"")
+    set_dir=$(ls -1d "$B"/*/ 2>/dev/null | sort | tail -1)
+    [[ -n $set_dir ]] || { echo "no backups in $B — try --stock" >&2; exit 1; }
+    echo "Restoring from $set_dir"
+    (cd "$set_dir" && find . -mindepth 1 \( -type f -o -type l \) -print) | while read -r rel; do
+        dst="$HOME/${rel#./}"
+        # drop our symlink at this path or any parent (never follow it — that would delete repo files)
+        p=$dst
+        while [[ $p != "$HOME" && $p != / ]]; do
+            if [[ -L $p && $(readlink -f "$p") == "$ROOT"/* ]]; then rm "$p"; break; fi
+            p=$(dirname "$p")
+        done
+        if [[ -e $dst ]]; then echo "  skip (exists): ~/${rel#./}"; continue; fi
+        mkdir -p "$(dirname "$dst")"; cp -a "$set_dir/${rel#./}" "$dst"; echo "  restored ~/${rel#./}"
+    done ;;
+*) sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

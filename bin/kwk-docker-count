@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Waybar module (waybar-dev): running Docker containers. Hidden when the daemon isn't reachable.
+n=$(timeout 3 docker ps -q 2>/dev/null | wc -l) || n=-1
+if ! timeout 3 docker info >/dev/null 2>&1; then printf '{"text":"","class":"hidden"}\n'; exit 0; fi
+names=$(timeout 3 docker ps --format '{{.Names}}  ({{.Status}})' 2>/dev/null | head -12 | sed 's/"/\\"/g' | paste -sd '\n' | sed ':a;N;$!ba;s/\n/\\n/g')
+printf '{"text":" %d","class":"%s","tooltip":"%s"}\n' "$n" "$( ((n > 0)) && echo running || echo idle)" "${names:-no running containers} — click: lazydocker"

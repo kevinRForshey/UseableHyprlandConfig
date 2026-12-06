@@ -1,0 +1,71 @@
+/* KWK Waybar — islands on a transparent bar. Colours: kwk-colors.css (generated). */
+@import "kwk-colors.css";
+
+* {
+    font-family: "JetBrainsMono Nerd Font Propo";
+    font-size: 14px;
+    min-height: 0;
+    border: none;
+}
+
+window#waybar { background: transparent; color: @text; }
+tooltip { background: alpha(@base, 0.96); border: 1px solid alpha(@blue, 0.4); border-radius: 12px; }
+tooltip label { color: @text; padding: 4px; }
+
+#left, #center, #right {
+    background: alpha(@mantle, 0.88);
+    border: 1px solid alpha(@blue, 0.40);
+    border-radius: 14px;
+    padding: 0 6px;
+    margin: 2px 0;
+    box-shadow: 0 2px 8px alpha(@crust, 0.6);
+}
+
+#left > *, #right > * > * { padding: 0 9px; }
+
+#custom-logo { color: @blue; font-size: 18px; padding: 0 10px 0 8px; }
+#custom-floatmode { color: @blue; font-weight: bold; padding: 0 10px; margin: 6px 4px;
+    border-radius: 10px; background: alpha(@surface1, 0.55); }
+#custom-floatmode.floating { color: @crust; background: @peach; }
+#custom-capslock.on { color: @crust; background: @red; font-weight: bold; padding: 0 10px; margin: 6px 4px 6px 2px;
+    border-radius: 10px; }
+
+#workspaces { padding: 0 2px; }
+#workspaces button {
+    color: alpha(@subtext0, 0.55);
+    background: transparent;
+    border-radius: 10px;
+    padding: 0 10px;
+    margin: 5px 2px;
+    transition: all 200ms ease;
+}
+#workspaces button:not(.empty) { color: @text; background: alpha(@surface1, 0.55); }
+#workspaces button.active { color: @crust; background: @blue; padding: 0 16px; font-weight: bold; }
+#workspaces button.urgent { color: @crust; background: @red; }
+#workspaces button:hover { background: alpha(@lavender, 0.35); color: @text; box-shadow: none; }
+
+#clock { color: @text; font-weight: bold; padding: 0 14px; }
+
+#cpu { color: @blue; }
+#memory { color: @mauve; }
+#temperature { color: @lavender; }
+#temperature.critical { color: @red; }
+#custom-updates { color: @green; }
+#custom-updates.pending { color: @peach; }
+#custom-claude { color: @peach; }
+#custom-claude.warning { color: @yellow; }
+#custom-claude.critical { color: @red; }
+#custom-docker { color: @blue; }
+#custom-weather { color: @text; }
+#custom-weather.offline { color: @overlay0; }
+#pulseaudio { color: @lavender; }
+#pulseaudio.muted { color: @overlay0; }
+#network { color: @blue; }
+#network.disconnected { color: @red; }
+#bluetooth { color: @blue; }
+#bluetooth.disabled, #bluetooth.off { color: @overlay0; }
+#custom-notifications { color: @text; }
+#custom-notifications.notification { color: @peach; }
+#custom-notifications.dnd-none, #custom-notifications.dnd-notification { color: @overlay0; }
+#custom-focus.on { color: @crust; background: @peach; border-radius: 10px; margin: 6px 2px; }
+#tray > .needs-attention { background: alpha(@red, 0.4); border-radius: 8px; }

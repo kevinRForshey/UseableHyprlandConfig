@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""kwk-desk (widgets module) — the KWK desktop widgets on Hyprland's background layer (gtk4-layer-shell):
+   top-left  big clock · date · typed `await Kevin.BuildSomethingAwesomeAsync();` · now playing
+   top-right glass system card fed by ~/Projects/kwk-rice/widgets/kwk-widget-stats
+   kwk-desk [--output DP-2]      (default output: DP-2 = Display 2)"""
+import os, sys, subprocess, time
+
+LIB = "/usr/lib/libgtk4-layer-shell.so"
+if "libgtk4-layer-shell" not in os.environ.get("LD_PRELOAD", "") and os.path.exists(LIB):
+    os.environ["LD_PRELOAD"] = (LIB + " " + os.environ.get("LD_PRELOAD", "")).strip()
+    os.execv(sys.executable, [sys.executable] + sys.argv)   # layer-shell must load before libwayland
+
+import gi
+gi.require_version("Gtk", "4.0"); gi.require_version("Gtk4LayerShell", "1.0")
+from gi.repository import Gtk, Gdk, GLib, Gtk4LayerShell as LS
+
+OUTPUT = sys.argv[sys.argv.index("--output") + 1] if "--output" in sys.argv else "DP-2"
+STATS = os.path.expanduser("~/Projects/kwk-rice/widgets/kwk-widget-stats")
+W, H = 2560, 1080   # Display 2 geometry; positions below mirror the GNOME layout (percentages)
+
+CODE = [("// ", "#6c7086"), ("await ", "#cba6f7"), ("Kevin", "#f9e2af"), (".", "#cdd6f4"),
+        ("BuildSomethingAwesomeAsync", "#89b4fa"), ("();", "#cdd6f4")]
+CODE_LEN = sum(len(t) for t, _ in CODE)
+
+CSS = b"""
+window.kwk { background: transparent; }
+.clock { font-family: "JetBrainsMono Nerd Font Propo"; font-size: 140pt; font-weight: 800; color: #cdd6f4;
+         text-shadow: 0 0 24px rgba(137,180,250,0.55), 0 2px 6px rgba(17,17,27,0.8); }
+.date  { font-family: "JetBrainsMono Nerd Font Propo"; font-size: 30pt; color: #cba6f7;
+         text-shadow: 0 2px 6px rgba(17,17,27,0.8); }
+.code, .music, .card { font-family: "JetBrainsMono Nerd Font Mono"; font-size: 17pt; }
+.code, .music { text-shadow: 0 2px 6px rgba(17,17,27,0.8); }
+.card { background: rgba(24,24,37,0.66); border-radius: 22px; border: 1px solid rgba(137,180,250,0.35);
+        padding: 26px 30px; }
+"""
+
+def markup_code(n, cursor):
+    out, left = [], n
+    for text, col in CODE:
+        part = text[:max(0, left)]; left -= len(text)
+        if part: out.append(f'<span foreground="{col}">{GLib.markup_escape_text(part)}</span>')
+    if cursor: out.append('<span foreground="#89b4fa">▌</span>')
+    return "".join(out)
+
+def run(*args):
+    try:
+        r = subprocess.run(args, capture_output=True, text=True, timeout=5)
+        return r.stdout.rstrip() if r.returncode == 0 else ""
+    except Exception:
+        return ""
+
+def layer_window(app, monitor, anchors, margins, ns):
+    win = Gtk.ApplicationWindow(application=app); win.add_css_class("kwk")
+    LS.init_for_window(win); LS.set_namespace(win, ns)
+    LS.set_layer(win, LS.Layer.BACKGROUND); LS.set_keyboard_mode(win, LS.KeyboardMode.NONE)
+    LS.set_exclusive_zone(win, -1)
+    if monitor: LS.set_monitor(win, monitor)
+    for edge, m in zip(anchors, margins):
+        LS.set_anchor(win, edge, True); LS.set_margin(win, edge, m)
+    return win
+
+def find_monitor(name):
+    mons = Gdk.Display.get_default().get_monitors()
+    for i in range(mons.get_n_items()):
+        m = mons.get_item(i)
+        if m.get_connector() == name: return m
+    return None
+
+def activate(app):
+    prov = Gtk.CssProvider(); prov.load_from_data(CSS)
+    Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    mon = find_monitor(OUTPUT)
+    T, L, R = LS.Edge.TOP, LS.Edge.LEFT, LS.Edge.RIGHT
+
+    # left column
+    left = layer_window(app, mon, (T, L), (round(H * 0.046), round(W * 0.02)), "kwk-widgets")
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+    clock, date, code, music = (Gtk.Label(xalign=0) for _ in range(4))
+    for w, cls in ((clock, "clock"), (date, "date"), (code, "code"), (music, "music")):
+        w.add_css_class(cls); box.append(w)
+    code.set_margin_top(18); music.set_margin_top(14)
+    left.set_child(box)
+
+    # right card
+    right = layer_window(app, mon, (T, R), (round(H * 0.07), round(W * 0.015)), "kwk-widgets")
+    card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10); card.add_css_class("card")
+    head, stats = Gtk.Label(xalign=0), Gtk.Label(xalign=0)
+    head.set_markup('<span foreground="#89b4fa" weight="bold"> kode with kevin</span>'
+                    '<span foreground="#585b70">  //  </span><span foreground="#cba6f7">system</span>')
+    card.append(head); card.append(stats); right.set_child(card)
+
+    state = {"typed": 0, "tick": 0}
+
+    def tick_clock():
+        clock.set_text(time.strftime("%-I:%M"))
+        date.set_text(time.strftime("%A · %B %-d"))
+        return True
+
+    def tick_code():   # type the line out, hold ~1 min with a blinking cursor, then retype
+        state["tick"] += 1
+        if state["typed"] < CODE_LEN: state["typed"] += 1
+        elif state["tick"] > CODE_LEN + 240: state["typed"], state["tick"] = 0, 0
+        code.set_markup(markup_code(state["typed"], (state["tick"] // 4) % 2 == 0 or state["typed"] < CODE_LEN))
+        return True
+
+    def tick_feeds():
+        if os.access(STATS, os.X_OK):
+            s = run(STATS); stats.set_markup(s) if s else None
+            m = run(STATS, "--music"); music.set_markup(m); music.set_visible(bool(m))
+        else:
+            stats.set_text("kwk-rice widgets not found"); music.set_visible(False)
+        return True
+
+    tick_clock(); tick_code(); tick_feeds()
+    GLib.timeout_add_seconds(1, tick_clock)
+    GLib.timeout_add(110, tick_code)
+    GLib.timeout_add_seconds(3, tick_feeds)
+    left.present(); right.present()
+
+app = Gtk.Application(application_id="dev.kwk.desk")
+app.connect("activate", activate)
+app.run([sys.argv[0]])

@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Start the KWK dock (dock module): Display 1, bottom, autohide, icon 52, launcher button opens rofi.
+exec uwsm app -- nwg-dock-hyprland -o DP-3 -p bottom -d -i 52 -mb 8 -s kwk.css -c "rofi -show drun"

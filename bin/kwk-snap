@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Quarter-tile the active window from a script: kwk-snap tl|tr|br|bl  (same as Ctrl+Alt+1..4).
+# The logic lives in ~/.config/hypr/kwk.lua (kwk.snap) so the keybinding needs no subprocess.
+set -euo pipefail
+case ${1:-} in tl|tr|br|bl) ;; *) echo "usage: kwk-snap tl|tr|br|bl" >&2; exit 2 ;; esac
+exec hyprctl eval "kwk.snap(\"$1\")"
